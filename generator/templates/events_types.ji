@@ -75,7 +75,7 @@ class {{ class_name }}FFI:
 
     {% for field in struct_fields %}
         {% set field_type = field.0 %}
-        {% set field_name = field.1 %}
+        {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
         {% set field_array_size = field.2 %}
 
         {% if field_array_size != 0 %}
@@ -96,7 +96,7 @@ class {{ class_name }}FFI:
         r"""{{ "\n        ".join(field.3) }}"""
             {% endif %}
         self._verify_property_access()
-        return {{ return_type }}.from_ffi(self._cdata.{{ field_name }}, self._state)
+        return {{ return_type }}.from_ffi({{ utils.cdata_get("self._cdata", c_name) }}, self._state)
         {% else %}
     @property
     def {{ field_name }}(self) -> {{ prop_type }}:
@@ -105,13 +105,13 @@ class {{ class_name }}FFI:
             {% endif %}
         self._verify_property_access()
             {% if field_type in from_ffi_scalar_types or field_type in from_ffi_struct_types %}
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.from_ffi(self._cdata.{{ field_name }}, self._state)
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.from_ffi({{ utils.cdata_get("self._cdata", c_name) }}, self._state)
             {% elif field_type.endswith("_array_t") and field_type in blit_types %}
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native(self._cdata.{{ field_name }}, self._state)
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native({{ utils.cdata_get("self._cdata", c_name) }}, self._state)
             {% elif field_type in blit_types %}
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native(self._cdata.{{ field_name }})
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native({{ utils.cdata_get("self._cdata", c_name) }})
             {% else %}
-        return self._cdata.{{ field_name }}
+        return {{ utils.cdata_get("self._cdata", c_name) }}
             {% endif %}
         {% endif %}
     {% endfor %}
@@ -121,7 +121,7 @@ class {{ class_name }}FFI:
         return {{ class_name }}(
             {% for field in struct_fields %}
                 {% set field_type = field.0 %}
-                {% set field_name = field.1 %}
+                {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
                 {% set field_array_size = field.2 %}
 
                 {% if field_array_size != 0 %}
@@ -149,7 +149,7 @@ class {{ class_name }}FFI:
 class {{ class_name }}:
     {% for field in struct_fields %}
         {% set field_type = field.0 %}
-        {% set field_name = field.1 %}
+        {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
         {% set field_array_size = field.2 %}
         {% if field_array_size != 0 %}
             {% set field_type = field_type.removesuffix("_t") + "_array_t" %}
@@ -205,8 +205,8 @@ class {{ arr.array_class }}FFI:
         {# The element wrappers never escape this call: each one is cloned
            immediately, so a fresh live state is safe here. #}
         events = []
-        for i in range(cdata.{{ arr.count_field }}):
-            event = {{ arr.element_class }}FFI.from_ffi(cdata.{{ arr.ptr_field }}[i], {'disposed': False})
+        for i in range({{ utils.cdata_get("cdata", arr.count_field) }}):
+            event = {{ arr.element_class }}FFI.from_ffi({{ utils.cdata_get("cdata", arr.ptr_field) }}[i], {'disposed': False})
             events.append(event.clone())
         return events
 

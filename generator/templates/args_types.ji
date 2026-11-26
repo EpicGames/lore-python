@@ -74,7 +74,7 @@ the result is:
 class {{ class_name }}:
     {% for field in struct_fields %}
         {% set field_type = field.0 %}
-        {% set field_name = field.1 %}
+        {% set field_name = utils.py_name(field.1) %}
         {% set field_array_size = field.2 %}
         {% if field_type in blit_types or field_type in from_ffi_struct_types %}
     _{{ field_name }}: {{ pascal_case(field_type.removesuffix("_t")) }} = field(default_factory={{ pascal_case(field_type.removesuffix("_t")) }})
@@ -84,7 +84,7 @@ class {{ class_name }}:
     def __init__(self,
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set field_name = utils.py_name(field.1) %}
             {{ field_name }}: {{ py_map[field_type] }} = {{ init_map[py_map[field_type]]}},
         {% endfor %}
         ):
@@ -92,7 +92,7 @@ class {{ class_name }}:
             Args:
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set field_name = utils.py_name(field.1) %}
             {% if field.3 %}
                 {{ field_name }} ({{ py_map[field_type] }}): {{ " ".join(field.3) }}
             {% endif %}
@@ -101,13 +101,14 @@ class {{ class_name }}:
             self.cdata = _loreffi.new("{{ struct_name }}*")
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set field_name = utils.py_name(field.1) %}
             self.{{ field_name }} = {{ field_name }}
         {% endfor %}
 
     {% for field in struct_fields %}
         {% set field_type = field.0 %}
-        {% set field_name = field.1 %}
+        {% set c_name = field.1 %}
+        {% set field_name = utils.py_name(c_name) %}
     @property
     def {{ field_name }}(self) -> {{ py_map[field_type] }}:
         {% if field.3 %}
@@ -117,21 +118,21 @@ class {{ class_name }}:
         {% if field_type in blit_types %}
         return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native(self._{{ field_name }}.as_ptr())
         {% elif field_type in from_ffi_struct_types %}
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.from_ffi(self.cdata.{{ field_name }})
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.from_ffi({{ utils.cdata_get("self.cdata", c_name) }})
         {% else %}
-        return self.cdata.{{ field_name }}
+        return {{ utils.cdata_get("self.cdata", c_name) }}
         {% endif %}
 
     @{{ field_name }}.setter
     def {{ field_name }}(self, value: {{ py_map[field_type] }}):
         {% if field_type in blit_types %}
         self._{{ field_name }} = {{ pascal_case(field_type.removesuffix("_t")) }}(value)
-        self.cdata.{{ field_name }} = self._{{ field_name }}.as_value()
+        {{ utils.cdata_set("self.cdata", c_name, "self._" + field_name + ".as_value()") }}
         {% elif field_type in from_ffi_struct_types %}
         self._{{ field_name }} = value
-        self.cdata.{{ field_name }} = value.as_value()
+        {{ utils.cdata_set("self.cdata", c_name, "value.as_value()") }}
         {% else %}
-        self.cdata.{{ field_name }} = value
+        {{ utils.cdata_set("self.cdata", c_name, "value") }}
         {% endif %}
     {% endfor %}
 

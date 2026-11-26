@@ -9,7 +9,13 @@ nesting an event-data struct in the header requires zero edits here or in
 `utils.ji`.
 """
 
+import keyword
+
 from common import util
+
+# C field names that are Python keywords get a trailing underscore on the
+# Python side (see `py_name` in `templates/utils.ji`).
+PYTHON_KEYWORDS = sorted(keyword.kwlist)
 
 # Defaults for Python primitive type annotations. Everything else (enums,
 # class wrappers, event-data wrappers, list[...] forms) is auto-registered by
@@ -274,6 +280,35 @@ def detect_from_ffi_struct_types(types_dict, hardcoded_blit_types):
     return sorted(detected)
 
 
+def py_name(c_name):
+    """Python-facing name for a C field; mirrors `py_name` in `utils.ji`."""
+    return c_name + "_" if c_name in PYTHON_KEYWORDS else c_name
+
+
+def check_py_name_collisions(*structs_dicts):
+    """Fail if escaping keywords maps two C fields of a struct to one Python name.
+
+    For example, a struct with both `class` and `class_` would generate two
+    `class_` parameters and properties, which is invalid Python.
+    """
+    collisions = []
+    for structs in structs_dicts:
+        for struct_name, fields in structs.items():
+            seen = {}
+            for field in fields:
+                c_name = field[1]
+                other = seen.setdefault(py_name(c_name), c_name)
+                if other != c_name:
+                    collisions.append(
+                        f"{struct_name}: `{other}` and `{c_name}` both map to `{py_name(c_name)}`"
+                    )
+    if collisions:
+        raise ValueError(
+            "C field names collide after escaping Python keywords:\n  "
+            + "\n  ".join(collisions)
+        )
+
+
 def build_augmented(visitor):
     """Return augmented copies of the seed registries plus the array_types list.
 
@@ -281,6 +316,8 @@ def build_augmented(visitor):
     enum and `*_array_t` discovered by the visitor so Jinja lookups succeed
     for both pre-existing and newly-introduced typedefs.
     """
+    check_py_name_collisions(visitor.types, visitor.events, visitor.args)
+
     array_types = detect_array_types(visitor.types, visitor.enums)
     # Event-data-array typedefs (ending in `event_data_array_t`) live in
     # `visitor.events` rather than `visitor.types`. We don't auto-generate
@@ -374,4 +411,5 @@ def build_augmented(visitor):
         "registered_callback_functions": REGISTERED_CALLBACK_FUNCTIONS,
         "array_types": array_types,
         "event_array_types": event_array_types,
+        "python_keywords": PYTHON_KEYWORDS,
     }

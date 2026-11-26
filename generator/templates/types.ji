@@ -468,8 +468,8 @@ class {{ arr.array_class }}:
             self._items[i] = item.as_value()
     {% endif %}
         self.cdata = _loreffi.new("{{ arr.array_c_type }}*")
-        self.cdata.{{ arr.ptr_field }} = self._items
-        self.cdata.{{ arr.count_field }} = len(items)
+        {{ utils.cdata_set("self.cdata", arr.ptr_field, "self._items") }}
+        {{ utils.cdata_set("self.cdata", arr.count_field, "len(items)") }}
 
     def as_value(self):
         return self.cdata[0]
@@ -480,20 +480,20 @@ class {{ arr.array_class }}:
     @staticmethod
     def to_native(cdata, state: dict | None = None) -> {{ arr.py_annotation }}:
     {% if arr.category == "primitive_int" or arr.category == "enum" %}
-        return list(_loreffi.unpack(cdata.{{ arr.ptr_field }}, cdata.{{ arr.count_field }}))
+        return list(_loreffi.unpack({{ utils.cdata_get("cdata", arr.ptr_field) }}, {{ utils.cdata_get("cdata", arr.count_field) }}))
     {% elif arr.category == "primitive_bool" %}
-        return [bool(v) for v in _loreffi.unpack(cdata.{{ arr.ptr_field }}, cdata.{{ arr.count_field }})]
+        return [bool(v) for v in _loreffi.unpack({{ utils.cdata_get("cdata", arr.ptr_field) }}, {{ utils.cdata_get("cdata", arr.count_field) }})]
     {% elif arr.category == "native_wrapper" and arr.element_c_type == "lore_string_t" %}
         result = []
-        for i in range(cdata.{{ arr.count_field }}):
-            buffer = _loreffi.buffer(cdata.{{ arr.ptr_field }}[i].string, cdata.{{ arr.ptr_field }}[i].length)
+        for i in range({{ utils.cdata_get("cdata", arr.count_field) }}):
+            buffer = _loreffi.buffer({{ utils.cdata_get("cdata", arr.ptr_field) }}[i].string, {{ utils.cdata_get("cdata", arr.ptr_field) }}[i].length)
             result.append(bytes(buffer).decode("utf-8"))
         return result
     {% elif arr.category == "native_wrapper" and arr.element_c_type == "lore_instance_id_t" %}
-        return [bytes(_loreffi.buffer(cdata.{{ arr.ptr_field }}[i].data)) for i in range(cdata.{{ arr.count_field }})]
+        return [bytes(_loreffi.buffer({{ utils.cdata_get("cdata", arr.ptr_field) }}[i].data)) for i in range({{ utils.cdata_get("cdata", arr.count_field) }})]
     {% else %}{# struct — the elements are views into the array memory; thread
        the disposal state so views escaping an event callback raise on access #}
-        return [{{ arr.element_class }}.from_ffi(cdata.{{ arr.ptr_field }}[i], state) for i in range(cdata.{{ arr.count_field }})]
+        return [{{ arr.element_class }}.from_ffi({{ utils.cdata_get("cdata", arr.ptr_field) }}[i], state) for i in range({{ utils.cdata_get("cdata", arr.count_field) }})]
     {% endif %}
 
 {% endfor %}
@@ -716,7 +716,7 @@ class LoreMetadata(_LoreFfiView):
 class {{ class_name }}(_LoreFfiView):
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
             {% set field_array_size = field.2 %}
             {% if field_type in blit_types %}
     _{{ field_name }}: {{ pascal_case(field_type.removesuffix("_t")) }} = field(default_factory={{ pascal_case(field_type.removesuffix("_t")) }})
@@ -726,7 +726,7 @@ class {{ class_name }}(_LoreFfiView):
     def __init__(self,
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
             {{ field_name }}: {{ py_map[field_type] }} = {{ init_map[py_map[field_type]]}},
         {% endfor %}
         ):
@@ -734,7 +734,7 @@ class {{ class_name }}(_LoreFfiView):
             Args:
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
             {% if field.3 %}
                 {{ field_name }} ({{ py_map[field_type] }}): {{ " ".join(field.3) }}
             {% endif %}
@@ -743,7 +743,7 @@ class {{ class_name }}(_LoreFfiView):
             self.cdata = _loreffi.new("{{ struct_name }}*")
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
             self.{{ field_name }} = {{ field_name }}
         {% endfor %}
 
@@ -758,7 +758,7 @@ class {{ class_name }}(_LoreFfiView):
 
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
 
             {% set prop_type = py_map[field_type] %}
             {% if field_type in from_ffi_scalar_types or field_type in from_ffi_struct_types %}
@@ -773,16 +773,16 @@ class {{ class_name }}(_LoreFfiView):
             {% endif %}
             {% if field_type in from_ffi_scalar_types or field_type in from_ffi_struct_types %}
         self._verify_property_access()
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.from_ffi(self.cdata.{{ field_name }}, self._state)
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.from_ffi({{ utils.cdata_get("self.cdata", c_name) }}, self._state)
             {% elif field_type.endswith("_array_t") and field_type in blit_types %}
         self._verify_property_access()
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native(self.cdata.{{ field_name }}, self._state)
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native({{ utils.cdata_get("self.cdata", c_name) }}, self._state)
             {% elif field_type in blit_types %}
         self._verify_property_access()
-        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native(self.cdata.{{ field_name }})
+        return {{ pascal_case(field_type.removesuffix("_t")) }}.to_native({{ utils.cdata_get("self.cdata", c_name) }})
             {% else %}
         self._verify_property_access()
-        return self.cdata.{{ field_name }}
+        return {{ utils.cdata_get("self.cdata", c_name) }}
             {% endif %}
 
     @{{ field_name }}.setter
@@ -790,12 +790,12 @@ class {{ class_name }}(_LoreFfiView):
         self._verify_property_write()
             {% if field_type in from_ffi_struct_types %}
         self._{{ field_name }} = value
-        self.cdata.{{ field_name }} = value.as_value()
+        {{ utils.cdata_set("self.cdata", c_name, "value.as_value()") }}
             {% elif field_type in blit_types %}
         self._{{ field_name }} = {{ pascal_case(field_type.removesuffix("_t")) }}(value)
-        self.cdata.{{ field_name }} = self._{{ field_name }}.as_value()
+        {{ utils.cdata_set("self.cdata", c_name, "self._" + field_name + ".as_value()") }}
             {% else %}
-        self.cdata.{{ field_name }} = value
+        {{ utils.cdata_set("self.cdata", c_name, "value") }}
             {% endif %}
         {% endfor %}
 
@@ -816,7 +816,7 @@ class {{ class_name }}(_LoreFfiView):
         return {{ class_name }}(
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
-            {% set field_name = field.1 %}
+            {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
             {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
                 {{ field_name }} = self.{{ field_name }}.data,
             {% elif field_type in from_ffi_struct_types %}
@@ -828,7 +828,7 @@ class {{ class_name }}(_LoreFfiView):
             {% elif field_type.endswith("_array_t") and field_type.removesuffix("_array_t") + "_t" in from_ffi_scalar_types %}
                 {{ field_name }} = [element.data for element in self.{{ field_name }}],
             {% elif field_type in blit_types %}
-                {{ field_name }} = {{ pascal_case(field_type.removesuffix("_t")) }}.to_native(self.cdata.{{ field_name }}),
+                {{ field_name }} = {{ pascal_case(field_type.removesuffix("_t")) }}.to_native({{ utils.cdata_get("self.cdata", c_name) }}),
             {% else %}
                 {{ field_name }} = self.{{ field_name }},
             {% endif %}

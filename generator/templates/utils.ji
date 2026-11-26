@@ -1,11 +1,29 @@
 {#
 The type registries (py_map, init_map, dataclass_init_map, blit_types,
 hardcoded_blit_types, uncommon_functions) and the auto-detected
-`array_types` list are now built in Python and exposed as Jinja globals
+`array_types` list are built in Python and exposed as Jinja globals
 by `generator/common/registry.py`. They are accessed directly by name
 inside templates (no `utils.` prefix).
 
-This file only exists for legacy `{% import "utils.ji" as utils %}`
-statements; the imports are no-ops now and can be removed when the
-templates are touched.
+This file holds shared macros, imported with `{% import "utils.ji" as utils %}`.
 #}
+
+{#
+C field names that are Python keywords get a trailing underscore on the Python
+side (e.g. `class` -> `class_`) so the generated code stays valid. The cffi
+struct keeps the original C name, so those fields are accessed through
+getattr/setattr instead of attribute syntax.
+
+`python_keywords` is Python's `keyword.kwlist`, exposed as a Jinja global by
+`generator/registry.py`. Generation fails there if escaping would make two
+fields of one struct share a name (e.g. `class` and `class_`).
+#}
+
+{# Python-facing name for a C field. #}
+{% macro py_name(c_name) %}{{ c_name + "_" if c_name in python_keywords else c_name }}{% endmacro %}
+
+{# Read the C field `c_name` from the cffi object `obj`. #}
+{% macro cdata_get(obj, c_name) %}{% if c_name in python_keywords %}getattr({{ obj }}, "{{ c_name }}"){% else %}{{ obj }}.{{ c_name }}{% endif %}{% endmacro %}
+
+{# Write `value` to the C field `c_name` of the cffi object `obj`. #}
+{% macro cdata_set(obj, c_name, value) %}{% if c_name in python_keywords %}setattr({{ obj }}, "{{ c_name }}", {{ value }}){% else %}{{ obj }}.{{ c_name }} = {{ value }}{% endif %}{% endmacro %}

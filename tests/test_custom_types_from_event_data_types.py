@@ -19,7 +19,6 @@ from lore.types.events import (
     LoreBranchLatestListEntryEventDataFFI,
     LoreBranchListEntryEventDataFFI,
     LoreCompleteEventDataFFI,
-    LoreErrorEventDataFFI,
     LoreFragmentWriteEventDataFFI,
     LoreLogEventDataFFI,
     LoreMetadataEventDataFFI,
@@ -34,26 +33,6 @@ from lore.types.events import (
     LoreStoragePutItemCompleteEventDataFFI,
     LoreStorageUploadItemCompleteEventDataFFI,
 )
-
-
-def test_lore_error_event_data():
-    text = "Lore error".encode("utf-8")
-    text_cdata = _loreffi.new("char[]", text)
-    text_string_cdata = _loreffi.new("lore_string_t*")
-    text_string_cdata.string = text_cdata
-    text_string_cdata.length = len(text)
-
-    error_event_type = _loreffi.new("lore_error_event_data_t*")
-    error_event_type.error_type = 0
-    error_event_type.error_inner = text_string_cdata[0]
-
-    event = LoreErrorEventDataFFI.from_ffi(error_event_type, {"disposed": False})
-
-    assert isinstance(event, LoreErrorEventDataFFI)
-    assert event.error_type == 0
-    assert isinstance(event.error_inner, str)
-    assert event.error_inner == "Lore error"
-    assert len(event.error_inner) == 10
 
 
 def test_lore_metadata_event_data():

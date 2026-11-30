@@ -32,6 +32,12 @@ from lore.types.enums import (
     LoreFileAction,
     LoreMetadataType,
 )
+from lore.types.args import (
+    LoreBranchMergeIntoArgs,
+    LoreRevisionGraphBranchArchiveArgs,
+    LoreRevisionGraphBranchCreateArgs,
+    LoreRevisionTreeLoadArgs,
+)
 from lore import _loreffi
 
 mymetadatatypearray = [
@@ -673,3 +679,22 @@ def test_ffi_view_conversion_methods_inaccessible_after_disposal():
     # repr() must stay safe on a disposed view (debuggers and log statements
     # call it implicitly) rather than dereference freed memory or raise.
     assert "disposed" in repr(metadata_view)
+
+
+@pytest.mark.parametrize(
+    "args_type, field, size",
+    [
+        (LoreRevisionGraphBranchCreateArgs, "scope", 16),
+        (LoreRevisionGraphBranchArchiveArgs, "branch", 16),
+        (LoreRevisionGraphBranchArchiveArgs, "repository", 16),
+        (LoreBranchMergeIntoArgs, "branch_id", 16),
+        (LoreRevisionTreeLoadArgs, "revision_hash", 32),
+    ],
+)
+def test_args_fixed_size_id_field_round_trips(args_type, field, size):
+    value = bytes(range(1, size + 1))
+    args = args_type(**{field: value})
+    assert getattr(args, field) == value
+
+    setattr(args, field, bytes(size))
+    assert getattr(args, field) == bytes(size)

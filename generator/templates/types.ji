@@ -109,6 +109,10 @@ class LoreHash(_LoreFfiView):
         self._verify_property_access()
         return bytes(_loreffi.buffer(self.cdata.data))
 
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
+
     def as_value(self):
         self._verify_property_access()
         return self.cdata[0]
@@ -187,6 +191,10 @@ class LoreContext(_LoreFfiView):
         self._verify_property_access()
         return bytes(_loreffi.buffer(self.cdata.data))
 
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
+
     def as_value(self):
         self._verify_property_access()
         return self.cdata[0]
@@ -227,6 +235,10 @@ class LorePartition(_LoreFfiView):
     def data(self) -> bytes:
         self._verify_property_access()
         return bytes(_loreffi.buffer(self.cdata.data))
+
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
 
     def as_value(self):
         self._verify_property_access()
@@ -269,6 +281,55 @@ class LoreBranchId(_LoreFfiView):
         self._verify_property_access()
         return bytes(_loreffi.buffer(self.cdata.data))
 
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
+
+    def as_value(self):
+        self._verify_property_access()
+        return self.cdata[0]
+
+    def as_ptr(self):
+        self._verify_property_access()
+        return self.cdata
+
+@dataclass
+class LoreScopeId(_LoreFfiView):
+    _size = 16
+
+    def __init__(self, input_: bytes = bytes()):
+        self.cdata = _loreffi.new("lore_scope_id_t*")
+        if len(input_) > self._size:
+            _log.warning(
+                "Input length (%d) bigger than expected (%d). Truncating.",
+                len(input_), self._size,
+            )
+            _loreffi.buffer(self.cdata.data)[:] = input_[:self._size]
+
+        if len(input_) < self._size:
+            _log.debug(
+                "Input length (%d) smaller than expected (%d). Padding with default.",
+                len(input_), self._size,
+            )
+
+        _loreffi.buffer(self.cdata.data)[:] = input_.ljust(self._size, b"\0")
+
+    @classmethod
+    def from_ffi(cls, lore_scope_id: "CData", state: dict | None = None) -> LoreScopeId:
+        scope_id = cls.__new__(cls)
+        scope_id.cdata = lore_scope_id
+        scope_id._state = state
+        return scope_id
+
+    @property
+    def data(self) -> bytes:
+        self._verify_property_access()
+        return bytes(_loreffi.buffer(self.cdata.data))
+
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
+
     def as_value(self):
         self._verify_property_access()
         return self.cdata[0]
@@ -309,6 +370,10 @@ class LoreRepositoryId(_LoreFfiView):
     def data(self) -> bytes:
         self._verify_property_access()
         return bytes(_loreffi.buffer(self.cdata.data))
+
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
 
     def as_value(self):
         self._verify_property_access()
@@ -370,6 +435,10 @@ class LoreInstanceId(_LoreFfiView):
     def data(self) -> bytes:
         self._verify_property_access()
         return bytes(_loreffi.buffer(self.cdata.data))
+
+    @staticmethod
+    def to_native(cdata) -> bytes:
+        return bytes(_loreffi.buffer(cdata.data))
 
     def as_value(self):
         self._verify_property_access()
@@ -817,7 +886,7 @@ class {{ class_name }}(_LoreFfiView):
         {% for field in struct_fields %}
             {% set field_type = field.0 %}
             {% set c_name = field.1 %}{% set field_name = utils.py_name(c_name) %}
-            {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
+            {% if field_type in ["lore_hash_t", "lore_context_t", "lore_partition_t", "lore_branch_id_t", "lore_scope_id_t", "lore_repository_id_t", "lore_instance_id_t"] %}
                 {{ field_name }} = self.{{ field_name }}.data,
             {% elif field_type in from_ffi_struct_types %}
                 {{ field_name }} = self.{{ field_name }}.clone(),

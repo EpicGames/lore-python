@@ -66,6 +66,7 @@ SEED_PY_MAP = {
     "lore_context_t": "bytes",
     "lore_partition_t": "bytes",
     "lore_branch_id_t": "bytes",
+    "lore_scope_id_t": "bytes",
     "lore_repository_id_t": "bytes",
     "lore_branch_point_t*": "list[LoreBranchPoint]",
     "lore_bytes_t": "bytes",
@@ -83,6 +84,7 @@ SEED_BLIT_TYPES = [
     "lore_context_t",
     "lore_partition_t",
     "lore_branch_id_t",
+    "lore_scope_id_t",
     "lore_repository_id_t",
     "lore_fragment_t",
     "lore_metadata_t",
@@ -106,6 +108,7 @@ SEED_FROM_FFI_SCALAR_TYPES = [
     "lore_context_t",
     "lore_partition_t",
     "lore_branch_id_t",
+    "lore_scope_id_t",
     "lore_repository_id_t",
     "lore_instance_id_t",
 ]
@@ -135,6 +138,7 @@ SEED_HARDCODED_BLIT_TYPES = [
     "lore_context_t",
     "lore_partition_t",
     "lore_branch_id_t",
+    "lore_scope_id_t",
     "lore_repository_id_t",
     "lore_metadata_t",
     "lore_event_callback_config_t",
@@ -412,4 +416,12 @@ def build_augmented(visitor):
         "array_types": array_types,
         "event_array_types": event_array_types,
         "python_keywords": PYTHON_KEYWORDS,
+        # Several tags can share one data struct (e.g. SCOPE_CREATE and
+        # SCOPE_RENAME both carry lore_scope_event_data_t), so the struct
+        # can't be derived from the tag name.
+        "event_data_types": {
+            member_name.upper(): c_type
+            for c_type, member_name, _, _ in visitor.types.get("lore_event_t", [])
+            if c_type.endswith("_event_data_t")
+        },
     }

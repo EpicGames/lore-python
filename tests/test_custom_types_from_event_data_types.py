@@ -3,15 +3,15 @@ import pytest
 from lore import _loreffi
 from lore.types import (
     LoreAddress,
-    LoreFragment,
-    LoreMetadata,
-    LoreHash,
-    LoreContext,
     LoreBranchId,
+    LoreBranchPoint,
+    LoreContext,
+    LoreErrorDetail,
+    LoreFragment,
+    LoreHash,
+    LoreMetadata,
     LorePartition,
     LoreRepositoryId,
-    LoreBranchPoint,
-    LoreErrorDetail,
 )
 from lore.types.enums import LoreErrorCode, LoreLogLevel, LoreMetadataType
 from lore.types.events import (

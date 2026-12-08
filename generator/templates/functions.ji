@@ -235,6 +235,15 @@ def lore_set_compression_level(level: int):
 def lore_log_configure(config: LoreLogConfig):
     return _lore.lore_log_configure(config.as_ptr())
 
+def lore_cancel_token_create() -> int:
+    return int(_lore.lore_cancel_token_create())
+
+def lore_cancel(token: int) -> None:
+    _lore.lore_cancel(token)
+
+def lore_cancel_token_destroy(token: int) -> None:
+    _lore.lore_cancel_token_destroy(token)
+
 def lore_shutdown():
     return _lore.lore_shutdown()
 

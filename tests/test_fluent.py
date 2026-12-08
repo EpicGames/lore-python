@@ -12,7 +12,7 @@ from lore.types.args import (
     LoreRepositoryCreateArgs,
     LoreRepositoryStatusArgs,
 )
-from lore.types.enums import LoreEventTag
+from lore.types.enums import LoreErrorCode, LoreEventTag
 from lore.types.events import LoreCompleteEventData, LoreEndEventData
 
 
@@ -623,3 +623,42 @@ class TestFluentAPI:
         results = await asyncio.gather(*tasks)
         assert len(results) == num_calls
         assert all(r == 0 for r in results)
+
+    def test_cancel_token_cancels_call(self, tmp_path):
+        self.global_args.repository_path = str(tmp_path)
+        Lore.repository_create(self.global_args, self.args).wait()
+
+        token = Lore.cancel_token_create()
+        assert token != 0
+        try:
+            Lore.cancel(token)
+            self.global_args.cancel_token = token
+            with pytest.raises(LoreError) as exc_info:
+                Lore.repository_status(
+                    self.global_args, LoreRepositoryStatusArgs()
+                ).wait()
+            assert exc_info.value.return_code == LoreErrorCode.CANCELLED
+            assert exc_info.value.error_detail is not None
+            assert exc_info.value.error_detail.error_code == LoreErrorCode.CANCELLED
+        finally:
+            Lore.cancel_token_destroy(token)
+
+    @pytest.mark.asyncio
+    async def test_cancel_token_cancels_async_call(self, tmp_path):
+        self.global_args.repository_path = str(tmp_path)
+        await Lore.repository_create(self.global_args, self.args).wait_async()
+
+        token = Lore.cancel_token_create()
+        assert token != 0
+        try:
+            Lore.cancel(token)
+            self.global_args.cancel_token = token
+            with pytest.raises(LoreError) as exc_info:
+                await Lore.repository_status(
+                    self.global_args, LoreRepositoryStatusArgs()
+                ).wait_async()
+            assert exc_info.value.return_code == LoreErrorCode.CANCELLED
+            assert exc_info.value.error_detail is not None
+            assert exc_info.value.error_detail.error_code == LoreErrorCode.CANCELLED
+        finally:
+            Lore.cancel_token_destroy(token)

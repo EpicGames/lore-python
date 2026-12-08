@@ -73,6 +73,7 @@ SEED_PY_MAP = {
     "lore_bytes_mut_t": "bytes",
     "lore_store_t": "int",
     "lore_node_id_t": "int",
+    "lore_cancel_token_t": "int",
 }
 
 
@@ -152,6 +153,9 @@ SEED_HARDCODED_BLIT_TYPES = [
 UNCOMMON_FUNCTIONS = [
     "lore_event_type",
     "lore_log_configure",
+    "lore_cancel_token_create",
+    "lore_cancel",
+    "lore_cancel_token_destroy",
     "lore_shutdown",
     "lore_set_allocator",
     "lore_version",

@@ -317,6 +317,18 @@ class Lore:
         return return_code
 
     @staticmethod
+    def cancel_token_create() -> int:
+        return lore_cancel_token_create()
+
+    @staticmethod
+    def cancel(token: int) -> None:
+        lore_cancel(token)
+
+    @staticmethod
+    def cancel_token_destroy(token: int) -> None:
+        lore_cancel_token_destroy(token)
+
+    @staticmethod
     def shutdown():
         return_code = lore_shutdown()
         if return_code != 0:

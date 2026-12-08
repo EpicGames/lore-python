@@ -16,6 +16,9 @@ from lore.native import (
     lore_branch_merge_resolve_mine,
     lore_branch_merge_start,
     lore_branch_switch,
+    lore_cancel,
+    lore_cancel_token_create,
+    lore_cancel_token_destroy,
     lore_file_history,
     lore_file_info,
     lore_file_metadata_list,
@@ -1371,3 +1374,29 @@ class TestLoreStorageCommand:
         assert result != 0 or all(
             e.error.error_code != LoreErrorCode.NONE for e in get_completes
         )
+
+
+class TestLoreCancelToken(LoreBase):
+    def test_cancel_token_cancels_call(self):
+        token = lore_cancel_token_create()
+        assert token != 0
+        try:
+            lore_cancel(token)
+            self.global_args.cancel_token = token
+
+            completes: list[LoreErrorCode] = []
+
+            def handler(lore_event: LoreEventFFI, _ctx: int):
+                event = lore_event.get_data()
+                if isinstance(event, LoreCompleteEventDataFFI):
+                    completes.append(event.error.error_code)
+
+            result = lore_repository_status(
+                self.global_args,
+                LoreRepositoryStatusArgs(),
+                LoreEventCallbackConfig(func=handler),
+            )
+            assert result == LoreErrorCode.CANCELLED
+            assert completes == [LoreErrorCode.CANCELLED]
+        finally:
+            lore_cancel_token_destroy(token)
